@@ -1,0 +1,117 @@
+import hashlib
+import json
+import re
+from pathlib import Path
+from typing import Iterable
+
+from pypdf import PdfReader
+
+
+CHUNK_SIZE = 900
+CHUNK_OVERLAP = 150
+EMBEDDING_DIMENSIONS = 768
+
+
+def extract_text(path: Path) -> str:
+    if path.suffix.lower() == ".pdf":
+        reader = PdfReader(str(path))
+        return "\n".join(page.extract_text() or "" for page in reader.pages)
+    if path.suffix.lower() in {".txt", ".md", ".csv"}:
+        return path.read_text(encoding="utf-8", errors="replace")
+    raise ValueError(f"Unsupported file type: {path.suffix}")
+
+
+def split_text(text: str, chunk_size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) -> list[str]:
+    text = re.sub(r"\s+", " ", text).strip()
+    if not text:
+        return []
+
+    chunks = []
+    start = 0
+    while start < len(text):
+        end = min(start + chunk_size, len(text))
+        if end < len(text):
+            break_at = text.rfind(" ", start + chunk_size // 2, end)
+            if break_at != -1:
+                end = break_at
+        chunks.append(text[start:end].strip())
+        if end == len(text):
+            break
+        start = end - overlap
+        if start < 0:
+            start = 0
+    return chunks
+
+
+def embed_text(text: str) -> list[float]:
+    vector = [0.0] * EMBEDDING_DIMENSIONS
+    words = re.findall(r"[a-zA-Z]{2,}", text.lower())
+    if not words:
+        return vector
+
+    for word in words:
+        digest = hashlib.blake2b(word.encode("utf-8"), digest_size=4).digest()
+        index = int.from_bytes(digest, "little") % EMBEDDING_DIMENSIONS
+        vector[index] += 1.0
+
+    norm = sum(value * value for value in vector) ** 0.5
+    return [value / norm for value in vector] if norm else vector
+
+
+def cosine_similarity(left: list[float], right: list[float]) -> float:
+    return sum(a * b for a, b in zip(left, right))
+
+
+class LocalRAG:
+    def __init__(self, index_path: Path):
+        self.index_path = index_path
+        self.documents: list[dict] = []
+        self.load()
+
+    def load(self) -> None:
+        if self.index_path.exists():
+            self.documents = json.loads(self.index_path.read_text(encoding="utf-8"))
+
+    def save(self) -> None:
+        self.index_path.parent.mkdir(parents=True, exist_ok=True)
+        self.index_path.write_text(json.dumps(self.documents, ensure_ascii=False), encoding="utf-8")
+
+    def clear(self) -> None:
+        self.documents = []
+        if self.index_path.exists():
+            self.index_path.unlink()
+
+    def index_files(self, paths: Iterable[Path]) -> int:
+        added = 0
+        for path in paths:
+            path = Path(path)
+            try:
+                text = extract_text(path)
+            except (ValueError, OSError) as exc:
+                raise ValueError(f"{path.name}: {exc}") from exc
+
+            for chunk in split_text(text):
+                self.documents.append(
+                    {
+                        "source": path.name,
+                        "text": chunk,
+                        "embedding": embed_text(chunk),
+                    }
+                )
+                added += 1
+        self.save()
+        return added
+
+    def retrieve(self, query: str, top_k: int = 4) -> list[dict]:
+        if not self.documents:
+            return []
+        query_embedding = embed_text(query)
+        ranked = sorted(
+            (
+                (cosine_similarity(query_embedding, item["embedding"]), item)
+                for item in self.documents
+            ),
+            key=lambda result: result[0],
+            reverse=True,
+        )
+        return [{"score": score, **item} for score, item in ranked[:top_k] if score > 0]
