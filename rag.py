@@ -1,6 +1,8 @@
 import hashlib
+import heapq
 import json
 import re
+from functools import lru_cache
 from pathlib import Path
 from typing import Iterable
 
@@ -10,12 +12,18 @@ from pypdf import PdfReader
 CHUNK_SIZE = 900
 CHUNK_OVERLAP = 150
 EMBEDDING_DIMENSIONS = 768
+MAX_PDF_PAGES = 50
 
 
 def extract_text(path: Path) -> str:
     if path.suffix.lower() == ".pdf":
         reader = PdfReader(str(path))
-        return "\n".join(page.extract_text() or "" for page in reader.pages)
+        pages = []
+        for page_number, page in enumerate(reader.pages[:MAX_PDF_PAGES], start=1):
+            page_text = page.extract_text() or ""
+            if page_text.strip():
+                pages.append(f"[Page {page_number}]\n{page_text}")
+        return "\n\n".join(pages)
     if path.suffix.lower() in {".txt", ".md", ".csv"}:
         return path.read_text(encoding="utf-8", errors="replace")
     raise ValueError(f"Unsupported file type: {path.suffix}")
@@ -43,16 +51,21 @@ def split_text(text: str, chunk_size: int = CHUNK_SIZE, overlap: int = CHUNK_OVE
     return chunks
 
 
+@lru_cache(maxsize=4096)
 def embed_text(text: str) -> list[float]:
     vector = [0.0] * EMBEDDING_DIMENSIONS
     words = re.findall(r"[a-zA-Z]{2,}", text.lower())
     if not words:
         return vector
 
+    word_counts: dict[str, int] = {}
     for word in words:
+        word_counts[word] = word_counts.get(word, 0) + 1
+
+    for word, count in word_counts.items():
         digest = hashlib.blake2b(word.encode("utf-8"), digest_size=4).digest()
         index = int.from_bytes(digest, "little") % EMBEDDING_DIMENSIONS
-        vector[index] += 1.0
+        vector[index] += count
 
     norm = sum(value * value for value in vector) ** 0.5
     return [value / norm for value in vector] if norm else vector
@@ -81,6 +94,16 @@ class LocalRAG:
         if self.index_path.exists():
             self.index_path.unlink()
 
+    def remove_source(self, source_name: str) -> int:
+        previous_count = len(self.documents)
+        self.documents = [
+            item for item in self.documents if item["source"] != source_name
+        ]
+        removed = previous_count - len(self.documents)
+        if removed:
+            self.save()
+        return removed
+
     def index_files(self, paths: Iterable[Path]) -> int:
         added = 0
         for path in paths:
@@ -89,6 +112,10 @@ class LocalRAG:
                 text = extract_text(path)
             except (ValueError, OSError) as exc:
                 raise ValueError(f"{path.name}: {exc}") from exc
+
+            self.documents = [
+                item for item in self.documents if item["source"] != path.name
+            ]
 
             for chunk in split_text(text):
                 self.documents.append(
@@ -105,13 +132,16 @@ class LocalRAG:
     def retrieve(self, query: str, top_k: int = 4) -> list[dict]:
         if not self.documents:
             return []
+        if top_k <= 0:
+            return []
         query_embedding = embed_text(query)
-        ranked = sorted(
+        ranked = heapq.nlargest(
+            top_k,
             (
                 (cosine_similarity(query_embedding, item["embedding"]), item)
                 for item in self.documents
+                if item.get("embedding")
             ),
             key=lambda result: result[0],
-            reverse=True,
         )
         return [{"score": score, **item} for score, item in ranked[:top_k] if score > 0]

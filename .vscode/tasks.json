@@ -2,20 +2,11 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Run Local RAG Web App",
+      "label": "Run Local RAG Flask App",
       "type": "process",
       "command": "${workspaceFolder}/venv/bin/python",
       "args": [
-        "-m",
-        "streamlit",
-        "run",
-        "${workspaceFolder}/app.py",
-        "--server.headless",
-        "true",
-        "--server.address",
-        "127.0.0.1",
-        "--server.port",
-        "8501"
+        "${workspaceFolder}/web_app.py"
       ],
       "problemMatcher": []
     }

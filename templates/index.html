@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090f1d">
+  <title>Local RAG | Document Assistant</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="Local RAG home">
+        <span class="brand-icon" aria-hidden="true">✳</span>
+        <span><strong>Local RAG</strong><small>DOCUMENT ASSISTANT</small></span>
+      </a>
+
+      <section class="side-section">
+        <div class="section-heading">
+          <div>
+            <h2>Knowledge base</h2>
+            <p>Add files, then ask questions about them.</p>
+          </div>
+          <span class="count-badge" id="document-count">0</span>
+        </div>
+        <label class="upload-zone" for="file-input">
+          <span class="upload-icon" aria-hidden="true">↑</span>
+          <strong>Choose documents</strong>
+          <span>PDF, TXT, Markdown, CSV</span>
+          <input id="file-input" type="file" accept=".pdf,.txt,.md,.csv" multiple>
+        </label>
+        <button class="button button-primary full-width" id="index-files" type="button" disabled>
+          Index selected files
+        </button>
+        <button class="button button-subtle full-width" id="index-folder" type="button">
+          Index documents folder
+        </button>
+        <p class="notice" id="library-notice" role="status" aria-live="polite"></p>
+        <div class="document-list" id="document-list"></div>
+        <button class="button button-danger full-width" id="clear-library" type="button" hidden>
+          Clear knowledge base
+        </button>
+      </section>
+
+      <p class="pdf-limit">PDF indexing uses the first 50 pages per file. Re-index existing PDFs to apply the limit.</p>
+      <div class="sidebar-footer"><span class="local-dot"></span> Your documents stay on this machine</div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="topbar-label"><span class="local-dot"></span> PRIVATE WORKSPACE</div>
+        <a class="topbar-link" href="https://ollama.com" target="_blank" rel="noreferrer">Ollama <span aria-hidden="true">↗</span></a>
+      </header>
+
+      <div class="content-wrap">
+        <section class="hero">
+          <div class="hero-copy">
+            <span class="eyebrow">YOUR PRIVATE KNOWLEDGE SPACE</span>
+            <h1>Answers from<br><span>what you know.</span></h1>
+            <p>Bring your documents together and get useful, cited answers—powered by a model running on your own machine.</p>
+          </div>
+          <div class="hero-art" aria-hidden="true">
+            <div class="orbit orbit-one"></div>
+            <div class="orbit orbit-two"></div>
+            <div class="orbit orbit-three"></div>
+            <div class="core"><span>✳</span></div>
+            <span class="art-dot art-dot-one"></span><span class="art-dot art-dot-two"></span>
+          </div>
+        </section>
+
+        <section class="stats-row" aria-label="Knowledge base overview">
+          <div class="stat-card"><span class="stat-icon">▤</span><div><strong id="stat-documents">0</strong><span>Documents</span></div></div>
+          <div class="stat-card"><span class="stat-icon">⌗</span><div><strong id="stat-passages">0</strong><span>Passages indexed</span></div></div>
+          <div class="stat-card"><span class="stat-icon">◉</span><div><strong>Local</strong><span>Answer model</span></div></div>
+        </section>
+
+        <section class="chat-panel" aria-label="Document chat">
+          <div class="chat-header">
+            <div class="chat-heading">
+              <span class="chat-mark" aria-hidden="true">✳</span>
+              <div><h2>Ask your documents</h2><p>Answers are grounded in your indexed files.</p></div>
+            </div>
+            <div class="chat-actions">
+              <button class="button button-quiet" id="export-chat" type="button" disabled>Export chat</button>
+              <button class="button button-quiet" id="clear-chat" type="button">Clear chat</button>
+            </div>
+          </div>
+
+          <div class="conversation" id="conversation" aria-live="polite"></div>
+
+          <div class="suggestions" id="suggestions">
+            <span class="suggestions-label">GET STARTED WITH</span>
+            <div class="suggestion-list">
+              <button class="suggestion" type="button" data-prompt="Summarize the key ideas">Summarize the key ideas <span>↗</span></button>
+              <button class="suggestion" type="button" data-prompt="What are the main topics?">What are the main topics? <span>↗</span></button>
+              <button class="suggestion" type="button" data-prompt="Explain the most important concepts">Explain the most important concepts <span>↗</span></button>
+            </div>
+          </div>
+
+          <form class="chat-form" id="chat-form">
+            <label class="visually-hidden" for="question">Ask a question about your documents</label>
+            <textarea id="question" rows="1" placeholder="Ask a question about your documents…" required></textarea>
+            <button class="send-button" id="send-button" type="submit" aria-label="Send message">
+              <span aria-hidden="true">↑</span>
+            </button>
+          </form>
+          <p class="chat-footnote">AI can make mistakes. Check the cited passages for important details.</p>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>
