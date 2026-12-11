@@ -1,6 +1,5 @@
 const fileInput = document.querySelector("#file-input");
 const indexFilesButton = document.querySelector("#index-files");
-const indexFolderButton = document.querySelector("#index-folder");
 const libraryNotice = document.querySelector("#library-notice");
 const documentList = document.querySelector("#document-list");
 const clearLibraryButton = document.querySelector("#clear-library");
@@ -10,15 +9,41 @@ const questionInput = document.querySelector("#question");
 const sendButton = document.querySelector("#send-button");
 const exportButton = document.querySelector("#export-chat");
 const suggestions = document.querySelector("#suggestions");
-const historyKey = "local-rag-chat";
+const accountName = encodeURIComponent(window.localRagUsername || "anonymous");
+const historyKey = `local-rag-conversations:${accountName}`;
+const activeKey = `local-rag-active-conversation:${accountName}`;
 
-let messages = [];
+function createConversation(title = "New conversation") {
+  return {
+    id: `chat-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+    title,
+    messages: [],
+    updatedAt: Date.now(),
+  };
+}
+
+let conversations = [];
+let activeConversationId = null;
+
 try {
-  const savedMessages = JSON.parse(localStorage.getItem(historyKey) || "[]");
-  if (Array.isArray(savedMessages)) messages = savedMessages;
+  const saved = JSON.parse(localStorage.getItem(historyKey) || "[]");
+  if (Array.isArray(saved)) conversations = saved;
 } catch {
   localStorage.removeItem(historyKey);
 }
+
+if (!conversations.length) {
+  conversations = [createConversation()];
+}
+
+const savedActiveId = localStorage.getItem(activeKey);
+activeConversationId = conversations.some((chat) => chat.id === savedActiveId)
+  ? savedActiveId
+  : conversations[0].id;
+
+let currentConversation = () =>
+  conversations.find((chat) => chat.id === activeConversationId) || conversations[0];
+let messages = currentConversation().messages;
 
 function showNotice(message, isError = false) {
   libraryNotice.textContent = message;
@@ -111,7 +136,79 @@ function downloadAnswer(message) {
 }
 
 function saveMessages() {
-  localStorage.setItem(historyKey, JSON.stringify(messages));
+  currentConversation().messages = messages;
+  currentConversation().updatedAt = Date.now();
+  localStorage.setItem(historyKey, JSON.stringify(conversations));
+  localStorage.setItem(activeKey, activeConversationId);
+  renderConversationList();
+}
+
+function conversationTitle(chat) {
+  const firstUser = chat.messages.find((message) => message.role === "user");
+  if (!firstUser) return chat.title || "New conversation";
+  const title = firstUser.content.trim().replace(/\s+/g, " ");
+  return title.length > 42 ? `${title.slice(0, 42)}…` : title;
+}
+
+function renderConversationList() {
+  const list = document.querySelector("#conversation-list");
+  list.replaceChildren();
+  const ordered = [...conversations].sort((a, b) => b.updatedAt - a.updatedAt);
+
+  for (const chat of ordered) {
+    const item = document.createElement("div");
+    item.className = `conversation-list-item${chat.id === activeConversationId ? " active" : ""}`;
+
+    const select = document.createElement("button");
+    select.className = "conversation-select";
+    select.type = "button";
+    select.textContent = conversationTitle(chat);
+    select.addEventListener("click", () => switchConversation(chat.id));
+
+    const remove = document.createElement("button");
+    remove.className = "conversation-delete";
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", `Delete ${conversationTitle(chat)}`);
+    remove.addEventListener("click", () => deleteConversation(chat.id));
+
+    item.append(select, remove);
+    list.append(item);
+  }
+}
+
+function switchConversation(id) {
+  activeConversationId = id;
+  messages = currentConversation().messages;
+  localStorage.setItem(activeKey, id);
+  renderConversationList();
+  renderConversation();
+  questionInput.focus();
+}
+
+function createNewConversation() {
+  const chat = createConversation();
+  conversations.push(chat);
+  activeConversationId = chat.id;
+  messages = chat.messages;
+  localStorage.setItem(activeKey, activeConversationId);
+  saveMessages();
+  renderConversation();
+  questionInput.focus();
+}
+
+function deleteConversation(id) {
+  if (conversations.length === 1) {
+    conversations = [createConversation()];
+  } else {
+    conversations = conversations.filter((chat) => chat.id !== id);
+  }
+  if (!conversations.some((chat) => chat.id === activeConversationId)) {
+    activeConversationId = conversations[0].id;
+  }
+  messages = currentConversation().messages;
+  saveMessages();
+  renderConversation();
 }
 
 function renderConversation() {
@@ -252,22 +349,8 @@ indexFilesButton.addEventListener("click", async () => {
   }
 });
 
-indexFolderButton.addEventListener("click", async () => {
-  indexFolderButton.disabled = true;
-  showNotice("Indexing the documents folder…");
-  try {
-    const result = await requestJson("/api/index-folder", { method: "POST" });
-    showNotice(result.message);
-    await refreshState();
-  } catch (error) {
-    showNotice(error.message, true);
-  } finally {
-    indexFolderButton.disabled = false;
-  }
-});
-
 clearLibraryButton.addEventListener("click", async () => {
-  if (!window.confirm("Remove all indexed passages from the knowledge base? Your source files will stay in the documents folder.")) return;
+  if (!window.confirm("Remove all indexed passages from your temporary knowledge base?")) return;
   try {
     const result = await requestJson("/api/documents", { method: "DELETE" });
     showNotice(result.message);
@@ -304,6 +387,8 @@ document.querySelector("#clear-chat").addEventListener("click", () => {
   renderConversation();
 });
 
+document.querySelector("#new-chat").addEventListener("click", createNewConversation);
+
 exportButton.addEventListener("click", () => {
   const exportFile = new Blob([JSON.stringify(messages, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(exportFile);
@@ -315,4 +400,5 @@ exportButton.addEventListener("click", () => {
 });
 
 renderConversation();
+renderConversationList();
 refreshState().catch((error) => showNotice(error.message, true));

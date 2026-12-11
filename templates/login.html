@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in | Local RAG</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+  <main class="login-shell">
+    <section class="login-card" aria-labelledby="login-title">
+      <div class="login-brand">
+        <span class="brand-icon" aria-hidden="true">✳</span>
+        <div><strong>Local RAG</strong><small>DOCUMENT ASSISTANT</small></div>
+      </div>
+      <h1 id="login-title">Sign in</h1>
+      <p>Access your private document workspace.</p>
+      {% if error %}
+        <div class="login-error" role="alert">{{ error }}</div>
+      {% endif %}
+      <form class="login-form" method="post">
+        <label for="username">Username</label>
+        <input id="username" name="username" autocomplete="username" required autofocus>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button class="button button-primary" type="submit">Sign in</button>
+      </form>
+      <p class="login-switch">New user? <a href="{{ url_for('register') }}">Create an account</a></p>
+    </section>
+  </main>
+</body>
+</html>

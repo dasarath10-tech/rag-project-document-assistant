@@ -8,12 +8,23 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
 </head>
 <body>
+  <script>
+    window.localRagUsername = {{ username|tojson }};
+  </script>
   <div class="app-shell">
     <aside class="sidebar">
       <a class="brand" href="/" aria-label="Local RAG home">
         <span class="brand-icon" aria-hidden="true">✳</span>
         <span><strong>Local RAG</strong><small>DOCUMENT ASSISTANT</small></span>
       </a>
+
+      <button class="button button-primary full-width new-chat-button" id="new-chat" type="button">
+        <span aria-hidden="true">＋</span> New chat
+      </button>
+      <section class="chat-history" aria-labelledby="chat-history-heading">
+        <h2 id="chat-history-heading">Conversations</h2>
+        <div id="conversation-list" class="conversation-list"></div>
+      </section>
 
       <section class="side-section">
         <div class="section-heading">
@@ -32,9 +43,6 @@
         <button class="button button-primary full-width" id="index-files" type="button" disabled>
           Index selected files
         </button>
-        <button class="button button-subtle full-width" id="index-folder" type="button">
-          Index documents folder
-        </button>
         <p class="notice" id="library-notice" role="status" aria-live="polite"></p>
         <div class="document-list" id="document-list"></div>
         <button class="button button-danger full-width" id="clear-library" type="button" hidden>
@@ -42,14 +50,20 @@
         </button>
       </section>
 
-      <p class="pdf-limit">PDF indexing uses the first 50 pages per file. Re-index existing PDFs to apply the limit.</p>
+      <p class="pdf-limit">PDF indexing uses the first 50 pages per file. Uploads are temporary and stay private to this session.</p>
       <div class="sidebar-footer"><span class="local-dot"></span> Your documents stay on this machine</div>
     </aside>
 
     <main class="main-content">
       <header class="topbar">
         <div class="topbar-label"><span class="local-dot"></span> PRIVATE WORKSPACE</div>
-        <a class="topbar-link" href="https://ollama.com" target="_blank" rel="noreferrer">Ollama <span aria-hidden="true">↗</span></a>
+        <div class="topbar-actions">
+          <a class="topbar-link" href="/">Home</a>
+          <a class="topbar-link" href="https://ollama.com" target="_blank" rel="noreferrer">Ollama <span aria-hidden="true">↗</span></a>
+          <form method="post" action="{{ url_for('logout') }}">
+            <button class="topbar-link topbar-button" type="submit">Sign out</button>
+          </form>
+        </div>
       </header>
 
       <div class="content-wrap">

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090f1d">
+  <title>Local RAG | Document Assistant</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+  <main class="landing-shell">
+    <nav class="landing-nav" aria-label="Main navigation">
+      <a class="landing-brand" href="/">
+        <span class="brand-icon" aria-hidden="true">✳</span>
+        <span><strong>Local RAG</strong><small>DOCUMENT ASSISTANT</small></span>
+      </a>
+      <div class="landing-nav-actions">
+        <a class="landing-button landing-button-quiet" href="{{ url_for('login') }}">Log in</a>
+        <a class="landing-button landing-button-primary" href="{{ url_for('register') }}">Sign in</a>
+      </div>
+    </nav>
+
+    <section class="landing-hero">
+      <div class="landing-copy">
+        <span class="eyebrow">PRIVATE, LOCAL DOCUMENT INTELLIGENCE</span>
+        <h1>Ask better questions.<br><span>Get grounded answers.</span></h1>
+        <p>Local RAG turns your PDF, text, Markdown, and CSV files into a private knowledge base you can search in natural language.</p>
+        <div class="landing-actions">
+          <a class="landing-button landing-button-primary landing-button-large" href="{{ url_for('login') }}">Log in</a>
+          <a class="landing-button landing-button-quiet landing-button-large" href="{{ url_for('register') }}">Sign in</a>
+        </div>
+      </div>
+
+      <div class="landing-preview" aria-label="App preview">
+        <div class="preview-topbar"><span></span><span></span><span></span></div>
+        <div class="preview-body">
+          <div class="preview-sidebar">
+            <strong>Knowledge base</strong>
+            <div class="preview-file">Annual report.pdf</div>
+            <div class="preview-file">Research notes.md</div>
+          </div>
+          <div class="preview-chat">
+            <small>ASK YOUR DOCUMENTS</small>
+            <div class="preview-question">What are the main findings?</div>
+            <div class="preview-answer">The documents identify three key findings, with source passages and page references.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="landing-features" aria-label="Application features">
+      <article>
+        <span class="feature-icon">▤</span>
+        <h2>Multiple file formats</h2>
+        <p>Index PDF, TXT, Markdown, and CSV documents in one workspace.</p>
+      </article>
+      <article>
+        <span class="feature-icon">⌗</span>
+        <h2>Cited answers</h2>
+        <p>Every response links back to relevant passages and PDF page numbers.</p>
+      </article>
+      <article>
+        <span class="feature-icon">◉</span>
+        <h2>Runs locally</h2>
+        <p>Your documents and questions stay on your own machine with Ollama.</p>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

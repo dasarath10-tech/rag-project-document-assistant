@@ -76,22 +76,25 @@ def cosine_similarity(left: list[float], right: list[float]) -> float:
 
 
 class LocalRAG:
-    def __init__(self, index_path: Path):
+    def __init__(self, index_path: Path, persist: bool = True):
         self.index_path = index_path
+        self.persist = persist
         self.documents: list[dict] = []
         self.load()
 
     def load(self) -> None:
-        if self.index_path.exists():
+        if self.persist and self.index_path.exists():
             self.documents = json.loads(self.index_path.read_text(encoding="utf-8"))
 
     def save(self) -> None:
+        if not self.persist:
+            return
         self.index_path.parent.mkdir(parents=True, exist_ok=True)
         self.index_path.write_text(json.dumps(self.documents, ensure_ascii=False), encoding="utf-8")
 
     def clear(self) -> None:
         self.documents = []
-        if self.index_path.exists():
+        if self.persist and self.index_path.exists():
             self.index_path.unlink()
 
     def remove_source(self, source_name: str) -> int:
